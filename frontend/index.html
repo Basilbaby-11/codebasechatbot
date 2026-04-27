@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CodeRAG — Codebase Chatbot</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- Background Grid -->
+  <div class="bg-grid"></div>
+  <div class="bg-noise"></div>
+
+  <!-- App Shell -->
+  <div class="app">
+
+    <!-- ── Sidebar ── -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="logo">
+          <span class="logo-bracket">[</span>
+          <span class="logo-text">CodeRAG</span>
+          <span class="logo-bracket">]</span>
+        </div>
+        <div class="logo-sub">Codebase Intelligence</div>
+      </div>
+
+      <!-- Status Bar -->
+      <div class="status-panel">
+        <div class="status-row">
+          <span class="status-label">LLM</span>
+          <span class="status-badge" id="llm-status">checking...</span>
+        </div>
+        <div class="status-row">
+          <span class="status-label">Embeddings</span>
+          <span class="status-badge status-ok">MiniLM-L6-v2</span>
+        </div>
+        <div class="status-row">
+          <span class="status-label">Vector DB</span>
+          <span class="status-badge status-ok">FAISS local</span>
+        </div>
+        <div class="status-row">
+          <span class="status-label">Session</span>
+          <span class="status-badge" id="session-badge">—</span>
+        </div>
+      </div>
+
+      <!-- Upload Panel -->
+      <div class="upload-panel">
+        <div class="panel-title">
+          <span class="panel-title-icon">⬆</span>
+          Index Codebase
+        </div>
+
+        <!-- Tab Toggle -->
+        <div class="tab-toggle">
+          <button class="tab-btn active" data-tab="zip">ZIP File</button>
+          <button class="tab-btn" data-tab="github">GitHub URL</button>
+        </div>
+
+        <!-- ZIP Upload -->
+        <div class="tab-content" id="tab-zip">
+          <div class="drop-zone" id="drop-zone">
+            <div class="drop-icon">⬡</div>
+            <div class="drop-text">Drop ZIP here</div>
+            <div class="drop-sub">or click to browse</div>
+            <input type="file" id="file-input" accept=".zip" hidden />
+          </div>
+          <div class="file-preview hidden" id="file-preview">
+            <span class="file-preview-icon">◈</span>
+            <span id="file-name-display">—</span>
+          </div>
+          <button class="btn-primary" id="upload-zip-btn" disabled>
+            <span class="btn-text">Index Repository</span>
+            <span class="btn-loader hidden"></span>
+          </button>
+        </div>
+
+        <!-- GitHub URL -->
+        <div class="tab-content hidden" id="tab-github">
+          <input
+            type="text"
+            class="gh-input"
+            id="github-url"
+            placeholder="https://github.com/user/repo"
+          />
+          <button class="btn-primary" id="upload-github-btn">
+            <span class="btn-text">Clone &amp; Index</span>
+            <span class="btn-loader hidden"></span>
+          </button>
+        </div>
+
+        <!-- Progress -->
+        <div class="progress-container hidden" id="progress-container">
+          <div class="progress-bar-track">
+            <div class="progress-bar-fill" id="progress-bar"></div>
+          </div>
+          <div class="progress-label" id="progress-label">Processing...</div>
+        </div>
+
+        <!-- Index Stats -->
+        <div class="index-stats hidden" id="index-stats">
+          <div class="stat-item">
+            <span class="stat-value" id="stat-files">—</span>
+            <span class="stat-label">files</span>
+          </div>
+          <div class="stat-divider">|</div>
+          <div class="stat-item">
+            <span class="stat-value" id="stat-chunks">—</span>
+            <span class="stat-label">chunks</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Suggested Questions -->
+      <div class="suggestions-panel" id="suggestions-panel" style="display:none">
+        <div class="panel-title">
+          <span class="panel-title-icon">◉</span>
+          Try asking...
+        </div>
+        <div class="suggestion-list" id="suggestion-list"></div>
+      </div>
+
+      <div class="sidebar-footer">
+        <span>Powered by Ollama + FAISS</span>
+      </div>
+    </aside>
+
+    <!-- ── Main Chat Area ── -->
+    <main class="chat-area">
+
+      <!-- Chat Header -->
+      <header class="chat-header">
+        <div class="chat-header-left">
+          <div class="terminal-dot red"></div>
+          <div class="terminal-dot yellow"></div>
+          <div class="terminal-dot green"></div>
+          <span class="chat-title">chat.session</span>
+        </div>
+        <button class="clear-btn" id="clear-btn" title="Clear chat">↺ Clear</button>
+      </header>
+
+      <!-- Messages -->
+      <div class="messages" id="messages">
+        <div class="welcome-screen" id="welcome-screen">
+          <div class="welcome-ascii">
+<pre class="ascii-art">
+  ██████╗ ██████╗ ██████╗ ███████╗██████╗  █████╗  ██████╗ 
+ ██╔════╝██╔═══██╗██╔══██╗██╔════╝██╔══██╗██╔══██╗██╔════╝ 
+ ██║     ██║   ██║██║  ██║█████╗  ██████╔╝███████║██║  ███╗
+ ██║     ██║   ██║██║  ██║██╔══╝  ██╔══██╗██╔══██║██║   ██║
+ ╚██████╗╚██████╔╝██████╔╝███████╗██║  ██║██║  ██║╚██████╔╝
+  ╚═════╝ ╚═════╝ ╚═════╝ ╚══════╝╚═╝  ╚═╝╚═╝  ╚═╝ ╚═════╝ 
+</pre>
+          </div>
+          <p class="welcome-text">Upload a codebase to begin. Ask anything about the code.</p>
+          <div class="welcome-features">
+            <div class="feature-chip">⚡ Local LLM</div>
+            <div class="feature-chip">🔍 Semantic Search</div>
+            <div class="feature-chip">📂 Multi-language</div>
+            <div class="feature-chip">🔒 Private</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Input Area -->
+      <div class="input-area">
+        <div class="input-wrapper">
+          <span class="input-prompt">❯</span>
+          <textarea
+            id="question-input"
+            class="question-input"
+            placeholder="Ask about the codebase... (⏎ to send, Shift+⏎ for new line)"
+            rows="1"
+            disabled
+          ></textarea>
+          <button class="send-btn" id="send-btn" disabled>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="22" y1="2" x2="11" y2="13"></line>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+            </svg>
+          </button>
+        </div>
+        <div class="input-hint">
+          <span id="model-hint">Model: not connected</span>
+          <span class="hint-sep">·</span>
+          <span>Shift+Enter for newline</span>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast hidden" id="toast"></div>
+
+  <!-- Source Modal -->
+  <div class="modal-overlay hidden" id="modal-overlay">
+    <div class="modal">
+      <div class="modal-header">
+        <span class="modal-title">Source References</span>
+        <button class="modal-close" id="modal-close">✕</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
